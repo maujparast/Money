@@ -294,7 +294,7 @@ function renderSpend(){
   ${tx.length?`<section class="panel"><h2>Daily spending<small>${mx>1?'Highest: '+(big+1)+' '+MN[mo-1]+', '+rs(mx):''}</small></h2><div class="bars" aria-label="Spending per day">${bars}</div><div class="axis"><span>1</span><span>${Math.ceil(days/2)}</span><span>${days}</span></div></section>
   <section class="panel"><h2>By category<small>Tap to filter</small></h2>${catRows||'<p class="note">Nothing counted yet.</p>'}${ignored?`<p class="note" style="margin-bottom:0">${rs(ignored)} in card bills / self transfers not counted.</p>`:''}</section>
   ${filt?`<div class="filter">Showing ${esc(filt)} <button class="btn" data-filt="">Show all</button></div>`:''}
-  ${html}`:`<div class="empty"><b>No expenses for ${MN[mo-1]} yet</b>Tap <b>Paste bank SMS</b> after running your Sync expenses Shortcut, or copy any bank SMS from Messages and paste it. Setup steps are in the Setup tab.</div>`}`;
+  ${html}`:`<div class="empty"><b>No expenses for ${MN[mo-1]} yet</b>Tap <strong>Paste bank SMS</strong> after running your Sync expenses Shortcut, or copy any bank SMS from Messages and paste it. Setup steps are in the Setup tab.</div>`}`;
 }
 
 function renderSetup(){
