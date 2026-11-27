@@ -151,7 +151,7 @@ function clean(o){
     id:t.id.slice(0,40),date:t.date,time:/^\d\d:\d\d$/.test(t.time)?t.time:'',amt:Math.round(+t.amt*100)/100,
     merchant:String(t.merchant||'Unknown').slice(0,60),vpa:String(t.vpa||'').slice(0,80),cat:CAT[t.cat]?t.cat:'Other',
     mode:String(t.mode||'').slice(0,20),bank:String(t.bank||'').slice(0,20),acct:String(t.acct||'').slice(0,8),
-    note:String(t.note||'').slice(0,300),raw:String(t.raw||'').slice(0,1000),ign:!!t.ign,src:t.src==='manual'?'manual':'sms'}));
+    note:String(t.note||'').slice(0,300),raw:String(t.raw||'').slice(0,1000),ign:!!t.ign,src:t.src==='manual'?'manual':'sms',nodate:!!t.nodate}));
   const rules={};if(o.rules&&typeof o.rules==='object')for(const k in o.rules)if(CAT[o.rules[k]])rules[k.slice(0,40)]=o.rules[k];
   const deleted=Array.isArray(o.deleted)?o.deleted.filter(x=>typeof x==='string').slice(-5000):[];
   return{tx,rules,deleted,updated:+o.updated||0,lastBackup:+o.lastBackup||0};
@@ -163,7 +163,7 @@ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}ca
 
 /* ---------- SMS reader ---------- */
 const NOT_EXP=/\b(otp|one[- ]time password|will be debited|to be debited|would be debited|scheduled|is due|due on|due date|due by|min(?:imum)? (?:amount|amt)|total (?:amount|amt) due|requested|collect request|request(?:ed)? money|declined|failed|unsuccessful|reversed|reversal|refund|refunded|cashback|has been credited|is credited with|credited to your|credited in your|received (?:rs|inr|₹)|you have received|received from|e-?mandate|mandate (?:created|registered|set ?up)|autopay (?:set ?up|registered|created|activated)|statement|emi conversion)\b/i;
-const IS_EXP=/\b(debited|debit|spent|sent|paid|withdrawn|withdrawal|purchase|used for|charged|txn of|transaction of|paid to)\b/i;
+const IS_EXP=/\b(debited|debit|spent|spend|sent|paid|txn|withdrawn|withdrawal|purchase|used for|charged|txn of|transaction of|paid to)\b/i;
 const BANKS=[['HDFC',/hdfc/i],['ICICI',/icici/i],['SBI',/\bsbi\b|state bank|sbi card/i],['Axis',/axis/i],['Kotak',/kotak/i],['Yes Bank',/yes ?bank/i],['IDFC',/idfc/i],['IndusInd',/indusind/i],['PNB',/\bpnb\b|punjab national/i],['BoB',/bank of baroda|\bbob\b/i],['Canara',/canara/i],['Union',/union bank/i],['AU',/\bau (small|bank)/i],['Federal',/federal bank/i],['OneCard',/onecard/i]];
 const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
 function findAmount(t){
@@ -176,19 +176,21 @@ function findAmount(t){
 const BADM=/^(block|blocking|call|sms|dispute|not you|your|you|a\/c|ac|acct|account|card|bank|customer|avl|available|info|ref|refno|upi|the|mobile|number|beneficiary|on|dear|reissue|report|txn|transaction|transfer|for|in|is)\b|^[\d\s:\-\/]+$|https?:|www\.|^x+\d*$|^\W*$/i;
 function cleanM(x){return norm(x).replace(/^(?:(?:ach|nach|ecs|tp|si|d|dr)\b[\s\-:]*)+/i,'').replace(/-\d+$/,'').replace(/^(vpa|to)\s+/i,'').replace(/[.,;:\-\s*]+$/,'').replace(/^[.,;:\-\s*]+/,'')}
 function findMerchant(t,isCard){
+  const W=/(?:debited|paid|spent|deducted)\s+(?:from|using|via)\s+(?:your\s+)?([A-Za-z][A-Za-z ]{1,25}?)\s+(money|wallet|pay balance|pay later|balance|cash)\b/i.exec(t);
+  const wal=W&&!/\b(bank|a\/c|account|card)\b/i.test(W[1])?W[1].trim():'';
   const P={
     upi:/UPI\/(?:P2[AM]|DR|CR|[A-Z]{2,4})?\/?\d{6,}\/([^\/\n.;]+)/gi,
     icici:/;\s*([^.;\n]+?)\s+credited/gi,
     trf:/\b(?:trf to|transferred to|transfer to|paid to)\s+([^.\n;]+?)(?=\s+(?:on|ref|refno|upi|via|avl|not)\b|\s*[.\n;(]|$)/gi,
     to:/\bto\s+(?:vpa\s+)?([A-Za-z0-9@._&'()\- ]{2,40}?)(?=\s+(?:on|ref|refno|upi|via|avl|not|from|dt|date)\b|\s*[\n;(]|\.\s|\.$|$)/gi,
-    at:/(?:\bat\s+|@\s*)([A-Za-z0-9._&*'\- ]{2,40}?)(?=\s+(?:on|ref|avl|not|via|txn)\b|\s+\d{1,2}[-\/]|\s*[\n;(]|\.\s|\.$|$)/gi,
+    at:/(?:\bat\s+|@\s*)([A-Za-z0-9._&*'\- ]{2,40}?)(?=\s+(?:on|ref|avl|not|via|txn|by|using|for)\b|\s+\d{1,2}[-\/]|\s*[\n;(]|\.\s|\.$|$)/gi,
     onAvl:/\bon\s+([A-Z][A-Z0-9 .&*'\-]{2,30}?)\.\s*Avl/g,
     axisCard:/\d{1,2}[-\/]\d{1,2}[-\/]\d{2,4},?\s+[\d:]+\s*\n([^\n]+)\n/g,
     info:/Info:?\s*([^.\n]+)/gi
   };
   const order=isCard?['upi','at','onAvl','axisCard','icici','trf','to','info']:['upi','icici','trf','to','at','onAvl','axisCard','info'];
-  for(const k of order){const re=P[k];re.lastIndex=0;let m;while((m=re.exec(t))){const c=cleanM(m[1]);if(c.length>=2&&!BADM.test(c))return c}}
-  return '';
+  for(const k of order){const re=P[k];re.lastIndex=0;let m;while((m=re.exec(t))){const c=cleanM(m[1]);if(c.length>=2&&!BADM.test(c)&&mkey(c)!==mkey(wal))return c+(wal?'|wallet:'+wal:'')}}
+  return wal?wal+'|wallet:'+wal:'';
 }
 function prettyM(x){
   if(!x)return{name:'Unknown',vpa:''};
@@ -202,6 +204,7 @@ function findDate(t){
   let m=/\b(20\d\d)-(\d\d)-(\d\d)/.exec(t);if(m)return ok(+m[1],+m[2],+m[3]);
   m=/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})\b/.exec(t);if(m)return ok(yr(m[3]),+m[2],+m[1]);
   m=/\b(\d{1,2})[- ]?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[- ,]?(\d{2,4})\b/i.exec(t);if(m)return ok(yr(m[3]),MON[m[2].toLowerCase()],+m[1]);
+  m=/\b(?:on|dt|date)[:\s]+(\d{1,2})[-\/](\d{1,2})\b(?![-\/]\d)/i.exec(t);if(m){const y=new Date().getFullYear();return ok(y,+m[2],+m[1])||ok(y-1,+m[2],+m[1])}
   return '';
   function yr(y){y=+y;return y<100?2000+y:y}
   function ok(y,mo,d){if(mo<1||mo>12||d<1||d>31)return '';const k=y+'-'+pad(mo)+'-'+pad(d);return k<=TODAY&&k>'2015'?k:''}
@@ -224,13 +227,16 @@ function parseSMS(raw,recv){
   if(!IS_EXP.test(t))return{skip:'not an expense'};
   const amt=findAmount(t);if(!amt||amt>10000000)return{skip:'no amount'};
   const isCard=/\b(card|spent)\b/i.test(t)&&!/\bupi\b/i.test(t);
-  const mode=/\bupi\b|\bvpa\b|[a-z0-9._-]+@[a-z]{2,}/i.test(t)?'UPI':/\batm\b|withdrawn|withdrawal/i.test(t)?'ATM':/\bcard\b|\bspent\b/i.test(t)?'Card':/\b(neft|imps|rtgs)\b/i.test(t)?'Transfer':/\b(ach|nach|ecs|si)\b|standing instruction|auto ?pay/i.test(t)?'Auto-debit':'Bank';
+  let mode=/\bupi\b|\bvpa\b|[a-z0-9._-]+@[a-z]{2,}/i.test(t)?'UPI':/\batm\b|withdrawn|withdrawal/i.test(t)?'ATM':/\bcard\b|\bspent\b/i.test(t)?'Card':/\b(neft|imps|rtgs)\b/i.test(t)?'Transfer':/\b(ach|nach|ecs|si)\b|standing instruction|auto ?pay/i.test(t)?'Auto-debit':'Bank';
   const tb=t.replace(/\S+@\S+/g,' ');let bank='',bi=1e9;for(const b of BANKS){const m=b[1].exec(tb);if(m&&m.index<bi){bi=m.index;bank=b[0]}}
   let am=/(?:a\/c|acct|\bac\b|account|card(?:\s*no\.?)?|card ending|ending)\s*(?:no\.?\s*)?(?:ending\s*)?[xX*.\s]*(\d{3,6})\b/i.exec(t)||/\b(?:bank|a\/c)\s*[xX*]+(\d{3,6})\b/i.exec(t);
   const acct=am?am[1].slice(-4):'';
-  const pm=prettyM(findMerchant(t,isCard));
-  const date=(recv&&recv.date)||findDate(t)||TODAY;
-  const tx={id:hash(body),date,time:(recv&&recv.time)||'',amt:Math.round(amt*100)/100,merchant:pm.name,vpa:pm.vpa,cat:'Other',mode,bank,acct,note:'',raw:body.slice(0,1000),ign:false,src:'sms'};
+  let fm=findMerchant(t,isCard),wallet='';const wi=fm.indexOf('|wallet:');if(wi>=0){wallet=fm.slice(wi+8);fm=fm.slice(0,wi)}
+  const pm=prettyM(fm);
+  if(wallet)mode='Wallet';
+  const sd=findDate(t),nodate=!(recv&&recv.date)&&!sd;
+  const date=(recv&&recv.date)||sd||TODAY;
+  const tx={id:hash(body),date,time:(recv&&recv.time)||'',amt:Math.round(amt*100)/100,merchant:pm.name,vpa:pm.vpa,cat:'Other',mode,bank,acct,note:'',raw:body.slice(0,1000),ign:false,src:'sms',nodate};
   tx.cat=guessCat(t,pm.name,mode);if(tx.cat===NOCOUNT){tx.ign=true;if(tx.merchant==='Unknown')tx.merchant='Credit card bill'}
   if(mode==='ATM'&&(tx.merchant==='Unknown'||/^atm\b/i.test(tx.merchant)))tx.merchant='ATM withdrawal';
   return{tx};
@@ -284,7 +290,7 @@ function renderSpend(){
   const list=(filt?tx.filter(t=>t.cat===filt):tx).slice().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
   let html='',cur='';
   for(const t of list){if(t.date!==cur){cur=t.date;const d=parse(cur);const dayTot=list.filter(x=>x.date===cur&&counted(x)).reduce((a,x)=>a+x.amt,0);html+=`<div class="day"><span>${cur===TODAY?'Today':DN[d.getDay()]+' '+d.getDate()+' '+MN[d.getMonth()]}</span><span>${rs(dayTot)}</span></div>`}
-    const meta=[t.cat,t.mode,(t.bank+' '+(t.acct?'··'+t.acct:'')).trim(),t.note].filter(Boolean).join(' · ');
+    const meta=[t.nodate?'⚠ Check date':'',t.cat,t.mode,(t.bank+' '+(t.acct?'··'+t.acct:'')).trim(),t.note].filter(Boolean).join(' · ');
     html+=`<button class="tx ${t.ign?'ign':''} ${lastNew.has(t.id)?'new':''}" data-tx="${esc(t.id)}"><span class="ic" style="background:${CAT[t.cat]}">${esc((t.merchant[0]||'?').toUpperCase())}</span><span class="m"><b>${esc(t.merchant)}</b><small>${esc(meta)}</small></span><span class="v">${rs(t.amt,1)}</span></button>`}
   const avg=upto?total/upto:0;
   return`<div class="mon"><button class="btn" data-mon="-1" aria-label="Previous month">‹</button><b>${isCur?'This month':''} ${MN[mo-1]} ${y}</b><button class="btn" data-mon="1" aria-label="Next month" ${isCur?'disabled style="opacity:.3"':''}>›</button></div>
@@ -336,13 +342,16 @@ function render(){
 function renderSheet(){
   const m=document.getElementById('modal');if(!ed){m.innerHTML='';return}
   const isNew=!S.tx.some(t=>t.id===ed.id);
+  const dateRow=`  ${ed.nodate?'<p class="note" style="margin:-4px 0 10px;color:#d9480f;font-weight:700">This SMS has no date. Set the day you paid, then Save.</p>':''}
+  <div class="row2"><label class="f">Date<input class="in" id="e-date" type="date" max="${TODAY}" value="${ed.date}"></label><label class="f">Paid by<input class="in" id="e-mode" value="${esc(ed.mode)}" maxlength="20" placeholder="Cash, UPI…"></label></div>`;
   m.innerHTML=`<div class="shade" data-close><div class="sheet" role="dialog" aria-modal="true" aria-label="Expense">
   <h3>${isNew?'Add cash expense':'Expense'}</h3>
   <label class="f">Amount (₹)<input class="in big" id="e-amt" type="number" inputmode="decimal" step="any" min="0" value="${ed.amt||''}" placeholder="0"></label>
   <label class="f">Paid to<input class="in" id="e-m" value="${esc(ed.merchant==='Unknown'&&isNew?'':ed.merchant)}" maxlength="40" placeholder="e.g. Vegetable vendor"></label>
+  ${ed.nodate?dateRow:''}
   <div class="f" style="margin:0"><b style="font-size:14px">Category</b><div class="chips">${CATS.map(c=>`<button class="chip ${ed.cat===c[0]?'on':''}" data-cat="${esc(c[0])}"><span class="dot" style="background:${c[1]}"></span>${esc(c[0])}</button>`).join('')}</div></div>
   ${!isNew&&ed.src==='sms'?`<label class="chk"><input type="checkbox" id="e-rule" ${ed._rule?'checked':''}> Always use this category for ${esc(ed.merchant)}</label>`:''}
-  <div class="row2"><label class="f">Date<input class="in" id="e-date" type="date" max="${TODAY}" value="${ed.date}"></label><label class="f">Paid by<input class="in" id="e-mode" value="${esc(ed.mode)}" maxlength="20" placeholder="Cash, UPI…"></label></div>
+  ${ed.nodate?'':dateRow}
   <label class="f">Note<input class="in" id="e-note" value="${esc(ed.note)}" maxlength="300" placeholder="Optional"></label>
   <label class="chk"><input type="checkbox" id="e-ign" ${ed.ign?'checked':''}> Don't count this (card bill, own-account transfer…)</label>
   ${ed.raw?`<details class="raw"><summary>Original SMS${ed.vpa?' · '+esc(ed.vpa):''}</summary><pre>${esc(ed.raw)}</pre></details>`:''}
@@ -359,7 +368,9 @@ async function shareOrDownload(blob,name){
 function csv(){const q=v=>'"'+String(v).replace(/"/g,'""')+'"';return['Date,Time,Amount,Paid to,Category,Mode,Bank,Account,Counted,Note',...S.tx.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date,t.time,t.amt,q(t.merchant),q(t.cat),q(t.mode),q(t.bank),t.acct,t.ign?'no':'yes',q(t.note)].join(','))].join('\n')}
 function showImport(r){
   if(!r.total){toast('Nothing to paste — run Sync expenses or copy a bank SMS first');return}
-  const parts=[];if(r.add)parts.push(r.add+' new expense'+(r.add===1?'':'s')+' added');if(r.dup)parts.push(r.dup+' already here');if(r.skip)parts.push(r.skip+' not payments');
+  const nd=S.tx.filter(t=>lastNew.has(t.id)&&t.nodate);
+  if(r.add===1&&nd.length===1){view='spend';filt='';render();ed=JSON.parse(JSON.stringify(nd[0]));ed._orig=ed.cat;ed._rule=true;delArm=false;renderSheet();toast('Added — this SMS has no date, please set it',3200);return}
+  const parts=[];if(r.add)parts.push(r.add+' new expense'+(r.add===1?'':'s')+' added');if(r.dup)parts.push(r.dup+' already here');if(r.skip)parts.push(r.skip+' not payments');if(nd.length)parts.push(nd.length+' need a date (marked ⚠)');
   view='spend';filt='';render();toast(parts.join(' · ')||'No expenses found',3200);
 }
 
@@ -380,7 +391,7 @@ document.addEventListener('click',async e=>{
     if('save' in ds){readForm();if(!(ed.amt>0)){toast('Enter an amount');return}
       ed.merchant=ed.merchant||'Unknown';const rule=ed._rule&&ed.src==='sms'&&ed.cat!==ed._orig;let moved=0;
       if(rule){const k=mkey(ed.merchant);S.rules[k]=ed.cat;for(const x of S.tx){if(x.id!==ed.id&&x.src==='sms'&&mkey(x.merchant)===k&&x.cat!==ed.cat){x.cat=ed.cat;x.ign=ed.cat===NOCOUNT?true:x.ign&&x.cat===NOCOUNT;moved++}}}
-      delete ed._orig;delete ed._rule;const i=S.tx.findIndex(x=>x.id===ed.id);if(i>=0)S.tx[i]=ed;else S.tx.push(ed);
+      delete ed._orig;delete ed._rule;ed.nodate=false;const i=S.tx.findIndex(x=>x.id===ed.id);if(i>=0)S.tx[i]=ed;else S.tx.push(ed);
       month=ed.date.slice(0,7);ed=null;save();renderSheet();render();toast(moved?'Saved · '+moved+' more from this merchant updated':'Saved');return}
     return}
   if('download' in ds){if(await shareOrDownload(new Blob([JSON.stringify(S)],{type:'application/json'}),'money-backup-'+TODAY+'.json')){S.lastBackup=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render()}return}
