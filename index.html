@@ -116,7 +116,7 @@ details.raw pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;font:
 const KEY='money-v1';
 const CATS=[
   ['Groceries','#2fbf71',/instamart|swiggy ?im\b|blink ?commerce|bb ?now|bbdaily|amazon ?fresh|flipkart ?minutes|dunzo|swiggygenie|kiranakart|innovative retail|blinkit|zepto|bigbasket|big basket|instamart|dmart|d-mart|avenue supermarts|jiomart|grocery|grocer|kirana|supermarket|more retail|reliance fresh|ratnadeep|milk|dairy|country delight|vegetable|fruits/i],
-  ['Food & dining','#ff5a3c',/swiggy|bundl|zomato|restaurant|\bcafe|caf[eé]|dhaba|pizza|domino|kfc|mcdonald|burger|starbucks|chaayos|chai|bakery|eatclub|eatsure|biryani|food|kitchen|sweets/i],
+  ['Food & dining','#ff5a3c',/swiggy|bundl|\bmeal\b|pluxee|sodexo|canteen|cafeteria|zomato|restaurant|\bcafe|caf[eé]|dhaba|pizza|domino|kfc|mcdonald|burger|starbucks|chaayos|chai|bakery|eatclub|eatsure|biryani|food|kitchen|sweets/i],
   ['Shopping','#e0499b',/amazon|amzn|flipkart|myntra|ajio|meesho|nykaa|tata ?cliq|croma|reliance digital|decathlon|ikea|lifestyle|westside|trends|zara|h&m|shoppers stop|pantaloons|lenskart|apple store/i],
   ['Transport','#2d7ff9',/uber|\bola\b|olacabs|rapido|metro|bmtc|redbus|\bauto\b|\bcab\b|parking|fastag|toll|namma yatri|blusmart/i],
   ['Fuel','#ff9f1c',/petrol|fuel|hpcl|bpcl|iocl|indian ?oil|bharat petroleum|hindustan petroleum|\bshell\b|nayara|filling station|service station/i],
@@ -164,7 +164,7 @@ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}ca
 /* ---------- SMS reader ---------- */
 const NOT_EXP=/\b(otp|one[- ]time password|will be debited|to be debited|would be debited|scheduled|is due|due on|due date|due by|min(?:imum)? (?:amount|amt)|total (?:amount|amt) due|requested|collect request|request(?:ed)? money|declined|failed|unsuccessful|reversed|reversal|refund|refunded|cashback|has been credited|is credited with|credited to your|credited in your|received (?:rs|inr|₹)|you have received|received from|e-?mandate|mandate (?:created|registered|set ?up)|autopay (?:set ?up|registered|created|activated)|statement|emi conversion)\b/i;
 const IS_EXP=/\b(debited|debit|spent|spend|sent|paid|txn|withdrawn|withdrawal|purchase|used for|charged|txn of|transaction of|paid to)\b/i;
-const BANKS=[['HDFC',/hdfc/i],['ICICI',/icici/i],['SBI',/\bsbi\b|state bank|sbi card/i],['Axis',/axis/i],['Kotak',/kotak/i],['Yes Bank',/yes ?bank/i],['IDFC',/idfc/i],['IndusInd',/indusind/i],['PNB',/\bpnb\b|punjab national/i],['BoB',/bank of baroda|\bbob\b/i],['Canara',/canara/i],['Union',/union bank/i],['AU',/\bau (small|bank)/i],['Federal',/federal bank/i],['OneCard',/onecard/i]];
+const BANKS=[['HDFC',/hdfc/i],['ICICI',/icici/i],['SBI',/\bsbi\b|state bank|sbi card/i],['Axis',/axis/i],['Kotak',/kotak/i],['Yes Bank',/yes ?bank/i],['IDFC',/idfc/i],['IndusInd',/indusind/i],['PNB',/\bpnb\b|punjab national/i],['BoB',/bank of baroda|\bbob\b/i],['Canara',/canara/i],['Union',/union bank/i],['AU',/\bau (small|bank)/i],['Federal',/federal bank/i],['OneCard',/onecard/i],['Pluxee',/pluxee|sodexo/i],['Zeta',/\bzeta\b/i]];
 const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
 function findAmount(t){
   const re=/(?:\brs\.?|\binr|₹)\s*([\d,]+(?:\.\d{1,2})?)/gi;let m;
@@ -192,11 +192,13 @@ function findMerchant(t,isCard){
   for(const k of order){const re=P[k];re.lastIndex=0;let m;while((m=re.exec(t))){const c=cleanM(m[1]);if(c.length>=2&&!BADM.test(c)&&mkey(c)!==mkey(wal))return c+(wal?'|wallet:'+wal:'')}}
   return wal?wal+'|wallet:'+wal:'';
 }
+const BRANDS=[['swiggyinstamart','Swiggy Instamart'],['instamart','Swiggy Instamart'],['swiggy','Swiggy'],['zomato','Zomato'],['blinkit','Blinkit'],['zepto','Zepto'],['bigbasket','BigBasket'],['amazonfresh','Amazon Fresh'],['amazonpay','Amazon'],['amazon','Amazon'],['amzn','Amazon'],['flipkart','Flipkart'],['myntra','Myntra'],['uber','Uber'],['olacabs','Ola'],['rapido','Rapido'],['netflix','Netflix'],['spotify','Spotify'],['makemytrip','MakeMyTrip'],['irctc','IRCTC'],['bookmyshow','BookMyShow'],['dmart','DMart'],['jiomart','JioMart'],['airtel','Airtel'],['apollo','Apollo'],['dominos','Domino\u2019s'],['starbucks','Starbucks']];
 function prettyM(x){
+  {const k=String(x).toLowerCase().replace(/[^a-z]/g,'');const b=BRANDS.find(([p])=>k.startsWith(p));if(b&&!/@/.test(x))return{name:b[1],vpa:''}}
   if(!x)return{name:'Unknown',vpa:''};
   let vpa='',name=x;
   if(/@/.test(x)&&!/\s/.test(x)){vpa=x;name=x.split('@')[0].replace(/[._-]+/g,' ').replace(/\d{6,}/g,'').replace(/\b(payu|rzp|razorpay|cashfree|ccavenue|pg|upi|merchant)\b/gi,' ').replace(/\s+/g,' ').trim()||x}
-  name=name.replace(/\b(pvt|private|ltd|limited|llp|india|technologies|tech|services|retail|stores?)\b\.?/gi,' ').replace(/\s+/g,' ').trim()||name;
+  name=name.replace(/pvt\.?\s*ltd\.?|private limited/gi,' ').replace(/\b(pvt|private|ltd|limited|llp|india|technologies|tech|services|retail|stores?)\b\.?/gi,' ').replace(/\d+$/,'').replace(/\s+/g,' ').trim()||name;
   if(name===name.toUpperCase()||name===name.toLowerCase())name=name.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());
   return{name:name.slice(0,40),vpa};
 }
