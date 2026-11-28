@@ -56,6 +56,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .cat i{grid-column:2/4;display:block;height:6px;border-radius:3px;background:var(--cell);overflow:hidden}
 .cat i span{display:block;height:100%;border-radius:3px}
 .cat i.stack{display:flex}.cat i.stack span{border-radius:0}.cat i.stack span:first-child{border-radius:3px 0 0 3px}.cat i.stack span:last-child{border-radius:0 3px 3px 0}
+.tl{font-size:14px;font-weight:700;color:var(--soft);margin-top:10px}
+.tiles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:14px}
+.tile{background:var(--card);border-radius:18px;padding:12px 14px;text-align:left;display:grid;gap:2px;min-height:44px}
+.tile small{font-size:13px;font-weight:700;color:var(--soft)}.tile b{font-size:22px;font-weight:800;white-space:nowrap}.tile span{font-size:12px;font-weight:600;color:var(--soft)}
+.tile.on{outline:2px solid var(--ink)}
+.out{color:var(--soft);font-size:13px;font-weight:600;margin:8px 2px 0}
 .cat .sp{grid-column:2/4;color:var(--soft);font-size:12.5px;font-weight:600;margin-top:-2px}
 .cat.on b{text-decoration:underline;text-underline-offset:3px}
 .filter{scroll-margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;font-weight:700;font-size:14px}
@@ -135,7 +141,7 @@ details.raw pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;font:
 <div id="modal"></div>
 <script>
 {
-const KEY='money-v1';const APPV='28 Nov · 3';
+const KEY='money-v1';const APPV='29 Nov · 1';
 const CATS=[
   ['Groceries','#2fbf71',/instamart|swiggy ?im\b|blink ?commerce|bb ?now|bbdaily|amazon ?fresh|flipkart ?minutes|dunzo|swiggygenie|kiranakart|innovative retail|blinkit|zepto|bigbasket|big basket|instamart|dmart|d-mart|avenue supermarts|jiomart|grocery|grocer|kirana|supermarket|more retail|reliance fresh|ratnadeep|milk|dairy|country delight|vegetable|fruits/i],
   ['Food & dining','#ff5a3c',/swiggy|bundl|\bmeal\b|pluxee|sodexo|canteen|cafeteria|zomato|restaurant|\bcafe|caf[eé]|dhaba|pizza|domino|kfc|mcdonald|burger|starbucks|chaayos|chai|bakery|eatclub|eatsure|biryani|food|kitchen|sweets/i],
@@ -151,7 +157,7 @@ const CATS=[
   ['People','#64748b',null],
   ['Cash','#78716c',/\batm\b|cash withdrawal|withdrawn|withdrawal/i],
   ['Other','#9ca3af',null],
-  ['Card bill / self','#cbd5e1',/credit card\b[^.]{0,24}\b(bill|payment|dues)|card bill|cc ?bill|card ?payment|\bcred\b|cred club|own account|self transfer/i]
+  ['Card bill / self','#cbd5e1',/credit card\b[^.]{0,24}\b(bill|payment|dues)|\b(?:towards|to|for)\s+(?:your\s+)?[\w ]{0,25}?credit ?card\b|\bcc ?(?:bill|pay(?:ment)?|dues)\b|ccpay|bbps[^.]{0,40}credit ?card|card bill|cc ?bill|card ?payment|\bcred\b|cred club|own account|self transfer/i]
 ];
 const CAT=Object.fromEntries(CATS.map(c=>[c[0],c[1]]));
 const NOCOUNT='Card bill / self';
@@ -261,7 +267,7 @@ function parseSMS(raw,recv){
   const sd=findDate(t),nodate=!(recv&&recv.date)&&!sd;
   const date=(recv&&recv.date)||sd||TODAY;
   const tx={id:hash(body),date,time:(recv&&recv.time)||'',amt:Math.round(amt*100)/100,merchant:pm.name,vpa:pm.vpa,cat:'Other',mode,bank,acct,note:'',raw:body.slice(0,1000),ign:false,src:'sms',nodate};
-  tx.cat=guessCat(t,pm.name,mode);if(tx.cat===NOCOUNT){tx.ign=true;if(tx.merchant==='Unknown')tx.merchant='Credit card bill'}
+  tx.cat=guessCat(t,pm.name,mode);if(tx.cat===NOCOUNT){tx.ign=true;if(!/cred/i.test(tx.merchant)||/credit/i.test(tx.merchant))tx.merchant='Credit card bill';if(/\b(a\/c|acct|account)\b/i.test(t)&&tx.mode==='Card')tx.mode='Bank'}
   if(mode==='ATM'&&(tx.merchant==='Unknown'||/^atm\b/i.test(tx.merchant)))tx.merchant='ATM withdrawal';
   return{tx};
 }
@@ -298,14 +304,16 @@ let view='spend',month=TODAY.slice(0,7),filt='',ed=null,delArm=false;
 function toast(t,ms){const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),ms||2200)}
 const monTx=m=>S.tx.filter(t=>t.date.slice(0,7)===m);
 const counted=t=>!t.ign&&t.cat!==NOCOUNT;
+const EMI='EMI & rent';
+const isSpend=t=>counted(t)&&t.cat!==EMI;
 function monthShift(m,n){const[y,mo]=m.split('-').map(Number);const d=new Date(y,mo-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)}
 function dim(m){const[y,mo]=m.split('-').map(Number);return new Date(y,mo,0).getDate()}
 
 function renderSpend(){
-  const tx=monTx(month),c=tx.filter(counted),total=c.reduce((a,t)=>a+t.amt,0);
+  const tx=monTx(month),c=tx.filter(isSpend),total=c.reduce((a,t)=>a+t.amt,0);
   const[y,mo]=month.split('-').map(Number),isCur=month===TODAY.slice(0,7),days=dim(month);
   const upto=isCur?+TODAY.slice(8):days;
-  const pm=monthShift(month,-1),pmTx=monTx(pm).filter(counted),pmUpto=Math.min(upto,dim(pm));
+  const pm=monthShift(month,-1),pmTx=monTx(pm).filter(isSpend),pmUpto=Math.min(upto,dim(pm));
   const prevSame=pmTx.filter(t=>+t.date.slice(8)<=pmUpto).reduce((a,t)=>a+t.amt,0),prevAll=pmTx.reduce((a,t)=>a+t.amt,0);
   const diff=total-(isCur?prevSame:prevAll);
   const pmFull=pmTx.some(t=>+t.date.slice(8)<=7)||S.tx.some(t=>t.date<pm+'-01');
@@ -320,7 +328,9 @@ function renderSpend(){
   const cats=Object.entries(by).sort((a,b)=>b[1]-a[1]);
   const cmax=cats.length?cats[0][1]:1;
   const catRows=cats.map(([k,v])=>`<button class="cat ${filt===k?'on':''}" data-filt="${esc(k)}"><span class="dot" style="background:${CAT[k]}"></span><b>${esc(k)}</b><span class="a">${rs(v)} <small style="color:var(--soft);font-weight:600">${total?Math.round(v/total*100):0}%</small></span><i><span style="width:${v/cmax*100}%;background:${CAT[k]}"></span></i></button>`).join('');
-  const ignored=tx.filter(t=>!counted(t)).reduce((a,t)=>a+t.amt,0);
+  const ignored=tx.filter(t=>t.ign&&t.cat!==NOCOUNT).reduce((a,t)=>a+t.amt,0);
+  const emiT=tx.filter(t=>counted(t)&&t.cat===EMI),emi=emiT.reduce((a,t)=>a+t.amt,0);
+  const billT=tx.filter(t=>t.cat===NOCOUNT),bills=billT.reduce((a,t)=>a+t.amt,0);
   const bs={},bn={},bm={};for(const t of c){const k=srcOf(t),m=methodOf(t);bs[k]=(bs[k]||0)+t.amt;bn[k]=(bn[k]||0)+1;bm[k]=bm[k]||{};bm[k][m]=(bm[k][m]||0)+t.amt}
   const srcs=Object.entries(bs).sort((a,b)=>b[1]-a[1]),smax=srcs.length?srcs[0][1]:1;
   const MORD=['Card','UPI','A/c'],MOP={Card:1,UPI:.7,'A/c':.45};
@@ -336,18 +346,21 @@ function renderSpend(){
     html+=`<button class="tx ${counted(t)?'':'ign'} ${lastNew.has(t.id)?'new':''}" data-tx="${esc(t.id)}"><span class="ic" style="background:${CAT[t.cat]}">${esc((t.merchant[0]||'?').toUpperCase())}</span><span class="m"><b>${esc(t.merchant)}</b><small>${esc(meta)}</small></span><span class="v">${rs(t.amt,1)}</span></button>`}
   const avg=upto?total/upto:0;
   return`<div class="mon"><button class="btn" data-mon="-1" aria-label="Previous month">‹</button><b>${isCur?'This month':''} ${MN[mo-1]} ${y}</b><button class="btn" data-mon="1" aria-label="Next month" ${isCur?'disabled style="opacity:.3"':''}>›</button></div>
+  <div class="tl">Expenses</div>
   <div class="total">${rs(total)}</div>
   <div class="sub"><span>${c.length} expense${c.length===1?'':'s'}</span><span>${rs(avg)} a day</span>${cmp}</div>
+  <div class="tiles"><button class="tile ${filt===EMI?'on':''}" data-filt="${EMI}"><small>EMI &amp; rent</small><b>${rs(emi)}</b><span>${emiT.length} payment${emiT.length===1?'':'s'}</span></button><button class="tile ${filt===NOCOUNT?'on':''}" data-filt="${NOCOUNT}"><small>Card bills paid</small><b>${rs(bills)}</b><span>${billT.length} payment${billT.length===1?'':'s'}</span></button></div>
+  <p class="out">Total money out ${rs(total+emi+bills+ignored)} · card bills aren\u2019t added to expenses, because those card spends are already counted</p>
   <div class="acts"><button class="btn pri" data-paste>Paste bank SMS</button><button class="btn" data-add>+ Add cash</button></div>
   ${tx.length&&srcs.length?`<section class="panel"><h2>Paid from<small>Tap to filter</small></h2>${srcRows}</section>`:''}
   ${tx.length?`<section class="panel"><h2>Daily spending<small>${mx>1?'Highest: '+(big+1)+' '+MN[mo-1]+', '+rs(mx):''}</small></h2><div class="bars" aria-label="Spending per day">${bars}</div><div class="axis"><span>1</span><span>${Math.ceil(days/2)}</span><span>${days}</span></div></section>
-  <section class="panel"><h2>By category<small>Tap to filter</small></h2>${catRows||'<p class="note">Nothing counted yet.</p>'}${ignored?`<p class="note" style="margin-bottom:0">${rs(ignored)} in card bills / self transfers not counted.</p>`:''}</section>
+  <section class="panel"><h2>By category<small>Tap to filter</small></h2>${catRows||'<p class="note">Nothing counted yet.</p>'}${ignored?`<p class="note" style="margin-bottom:0">${rs(ignored)} marked \u201cdon\u2019t count\u201d.</p>`:''}<p class="note" style="margin-bottom:0">EMI &amp; rent and card bills are shown separately above.</p></section>
   ${filt?`<div class="filter">Showing ${esc(filt.replace(/^src:/,''))} · ${rs(list.filter(counted).reduce((a,t)=>a+t.amt,0))} <button class="btn" data-filt="">Show all</button></div>`:''}
   ${html}`:`<div class="empty"><b>No expenses for ${MN[mo-1]} yet</b>Tap <strong>Paste bank SMS</strong> after running your Sync expenses Shortcut, or copy any bank SMS from Messages and paste it. Setup steps are in the Setup tab.</div>`}`;
 }
 
 function renderTrends(){
-  const cur=TODAY.slice(0,7);const all=S.tx.filter(counted);
+  const cur=TODAY.slice(0,7);const all=S.tx.filter(isSpend);
   if(!all.length)return`<h1>Trends</h1><div class="empty"><b>No expenses yet</b>Trends appear once you have expenses from a few months.</div>`;
   const first=all.reduce((m,t)=>t.date<m?t.date:m,TODAY).slice(0,7);
   const months=[];for(let i=11;i>=0;i--){const m=monthShift(cur,-i);if(m>=first||i<3)months.push(m)}
@@ -367,7 +380,7 @@ function renderTrends(){
     return`<div class="tr"><span class="dot" style="background:${CAT[k]}"></span><b>${esc(k)}</b><span class="spark">${vals.map((v,i)=>`<span style="height:${v?Math.max(6,v/cmx*100):3}%;background:${v?CAT[k]:'var(--cell)'};opacity:${i===vals.length-1?1:.6}"></span>`).join('')}</span><span class="tv"><b>${rs(now)}</b>${chg}</span></div>`}).join('');
   return`<h1>Trends</h1>
   <div class="sub" style="margin:-6px 0 14px">${avg?`<span>Average ${rs(avg)} a month</span>`:''}${pace?`<span>${MN[+cur.slice(5)-1]} on pace for ${rs(pace)}</span>`:''}</div>
-  <section class="panel"><h2>Monthly spending<small>Tap a month to open it</small></h2>
+  <section class="panel"><h2>Monthly expenses<small>Tap a month to open it</small></h2><p class="note" style="margin:-6px 0 8px">Excludes EMI &amp; rent and card bill payments.</p>
   <div class="mchart">${avg?`<span class="avg" style="bottom:${Math.round(32+avg/mx*166)}px"><i>avg</i></span>`:''}${bars}</div>
   ${pace>tot[cur]?'<p class="note" style="margin:6px 0 0">Outline on this month shows where you\u2019ll end up at the current pace.</p>':''}</section>
   <section class="panel"><h2>Categories<small>Last ${show.length} months · this month</small></h2>${crow}${prev3.length?'':'<p class="note" style="margin-bottom:0">Comparisons appear after your first full month.</p>'}</section>`;
@@ -475,13 +488,14 @@ document.addEventListener('change',e=>{
   e.target.value='';
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ed){ed=null;renderSheet()}});
-const PV=6;
+const PV=7;
 function reread(){
   if((S.pv||0)>=PV)return;let n=0;
   if(S.rules.unknown){delete S.rules.unknown}
   for(const t of S.tx){if(t.src!=='sms'||!t.raw)continue;const r=parseSMS(t.raw,{date:t.date,time:t.time});if(!r.tx)continue;const x=r.tx;
     const better=(t.merchant==='Unknown'&&x.merchant!=='Unknown')||(/money|wallet|balance|pay later/i.test(x.mode)&&t.mode!==x.mode)||(x.merchant!==t.merchant&&BRANDS.some(b=>b[1]===x.merchant));
     if(!better)continue;t.merchant=x.merchant;t.vpa=x.vpa;t.mode=x.mode;if(x.bank)t.bank=x.bank;if(x.acct)t.acct=x.acct;if(t.cat==='Other')t.cat=x.cat;if(t.cat===NOCOUNT)t.ign=true;n++}
+  const CB=CATS.find(c=>c[0]===NOCOUNT)[2];for(const t of S.tx){if(t.src==='sms'&&t.raw&&['Other','People','EMI & rent','Bills & recharge'].includes(t.cat)&&CB.test(t.raw)&&!/\b(spent|used)\b/i.test(t.raw)&&!/\b(?:from|on|using|via)\s+(?:your\s+)?[\w ]{0,25}credit ?card/i.test(t.raw)){t.cat=NOCOUNT;t.ign=true;if(/\b(a\/c|acct|account)\b/i.test(t.raw)&&t.mode==='Card')t.mode='Bank';n++}}
   S.pv=PV;save();if(n)setTimeout(()=>toast(n+' earlier expense'+(n===1?'':'s')+' updated with better details',3000),400);
 }
 reread();
