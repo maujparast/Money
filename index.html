@@ -154,7 +154,7 @@ function clean(o){
     note:String(t.note||'').slice(0,300),raw:String(t.raw||'').slice(0,1000),ign:!!t.ign,src:t.src==='manual'?'manual':'sms',nodate:!!t.nodate}));
   const rules={};if(o.rules&&typeof o.rules==='object')for(const k in o.rules)if(CAT[o.rules[k]])rules[k.slice(0,40)]=o.rules[k];
   const deleted=Array.isArray(o.deleted)?o.deleted.filter(x=>typeof x==='string').slice(-5000):[];
-  return{tx,rules,deleted,updated:+o.updated||0,lastBackup:+o.lastBackup||0};
+  return{tx,rules,deleted,updated:+o.updated||0,lastBackup:+o.lastBackup||0,pv:+o.pv||0};
 }
 function load(){try{const r=localStorage.getItem(KEY);if(r){const c=clean(JSON.parse(r));if(c)return c}}catch(e){}return{tx:[],rules:{},deleted:[],updated:0,lastBackup:0}}
 let S=load();
@@ -177,7 +177,7 @@ const BADM=/^(block|blocking|call|sms|dispute|not you|your|you|a\/c|ac|acct|acco
 function cleanM(x){return norm(x).replace(/^(?:(?:ach|nach|ecs|tp|si|d|dr)\b[\s\-:]*)+/i,'').replace(/-\d+$/,'').replace(/^(vpa|to)\s+/i,'').replace(/[.,;:\-\s*]+$/,'').replace(/^[.,;:\-\s*]+/,'')}
 function findMerchant(t,isCard){
   const W=/(?:debited|paid|spent|deducted)\s+(?:from|using|via)\s+(?:your\s+)?([A-Za-z][A-Za-z ]{1,25}?)\s+(money|wallet|pay balance|pay later|balance|cash)\b/i.exec(t);
-  const wal=W&&!/\b(bank|a\/c|account|card)\b/i.test(W[1])?W[1].trim():'';
+  const wal=W&&!/\b(bank|a\/c|account|card)\b/i.test(W[1])?W[1].trim():'';const walFull=wal?(wal+' '+W[2]).replace(/\s+/g,' ').replace(/\b[a-z]/g,c=>c.toUpperCase()):'';
   const P={
     upi:/UPI\/(?:P2[AM]|DR|CR|[A-Z]{2,4})?\/?\d{6,}\/([^\/\n.;]+)/gi,
     icici:/;\s*([^.;\n]+?)\s+credited/gi,
@@ -189,8 +189,8 @@ function findMerchant(t,isCard){
     info:/Info:?\s*([^.\n]+)/gi
   };
   const order=isCard?['upi','at','onAvl','axisCard','icici','trf','to','info']:['upi','icici','trf','to','at','onAvl','axisCard','info'];
-  for(const k of order){const re=P[k];re.lastIndex=0;let m;while((m=re.exec(t))){const c=cleanM(m[1]);if(c.length>=2&&!BADM.test(c)&&mkey(c)!==mkey(wal))return c+(wal?'|wallet:'+wal:'')}}
-  return wal?wal+'|wallet:'+wal:'';
+  for(const k of order){const re=P[k];re.lastIndex=0;let m;while((m=re.exec(t))){const c=cleanM(m[1]);if(c.length>=2&&!BADM.test(c)&&mkey(c)!==mkey(wal))return c+(wal?'|wallet:'+walFull:'')}}
+  return wal?wal+'|wallet:'+walFull:'';
 }
 const BRANDS=[['swiggyinstamart','Swiggy Instamart'],['instamart','Swiggy Instamart'],['swiggy','Swiggy'],['zomato','Zomato'],['blinkit','Blinkit'],['zepto','Zepto'],['bigbasket','BigBasket'],['amazonfresh','Amazon Fresh'],['amazonpay','Amazon'],['amazon','Amazon'],['amzn','Amazon'],['flipkart','Flipkart'],['myntra','Myntra'],['uber','Uber'],['olacabs','Ola'],['rapido','Rapido'],['netflix','Netflix'],['spotify','Spotify'],['makemytrip','MakeMyTrip'],['irctc','IRCTC'],['bookmyshow','BookMyShow'],['dmart','DMart'],['jiomart','JioMart'],['airtel','Airtel'],['apollo','Apollo'],['dominos','Domino\u2019s'],['starbucks','Starbucks']];
 function prettyM(x){
@@ -235,7 +235,7 @@ function parseSMS(raw,recv){
   const acct=am?am[1].slice(-4):'';
   let fm=findMerchant(t,isCard),wallet='';const wi=fm.indexOf('|wallet:');if(wi>=0){wallet=fm.slice(wi+8);fm=fm.slice(0,wi)}
   const pm=prettyM(fm);
-  if(wallet)mode='Wallet';
+  if(wallet)mode=wallet.slice(0,20);
   const sd=findDate(t),nodate=!(recv&&recv.date)&&!sd;
   const date=(recv&&recv.date)||sd||TODAY;
   const tx={id:hash(body),date,time:(recv&&recv.time)||'',amt:Math.round(amt*100)/100,merchant:pm.name,vpa:pm.vpa,cat:'Other',mode,bank,acct,note:'',raw:body.slice(0,1000),ign:false,src:'sms',nodate};
@@ -352,7 +352,7 @@ function renderSheet(){
   <label class="f">Paid to<input class="in" id="e-m" value="${esc(ed.merchant==='Unknown'&&isNew?'':ed.merchant)}" maxlength="40" placeholder="e.g. Vegetable vendor"></label>
   ${ed.nodate?dateRow:''}
   <div class="f" style="margin:0"><b style="font-size:14px">Category</b><div class="chips">${CATS.map(c=>`<button class="chip ${ed.cat===c[0]?'on':''}" data-cat="${esc(c[0])}"><span class="dot" style="background:${c[1]}"></span>${esc(c[0])}</button>`).join('')}</div></div>
-  ${!isNew&&ed.src==='sms'?`<label class="chk"><input type="checkbox" id="e-rule" ${ed._rule?'checked':''}> Always use this category for ${esc(ed.merchant)}</label>`:''}
+  ${!isNew&&ed.src==='sms'&&ed.merchant&&ed.merchant!=='Unknown'?`<label class="chk"><input type="checkbox" id="e-rule" ${ed._rule?'checked':''}> Always use this category for ${esc(ed.merchant)}</label>`:''}
   ${ed.nodate?'':dateRow}
   <label class="f">Note<input class="in" id="e-note" value="${esc(ed.note)}" maxlength="300" placeholder="Optional"></label>
   <label class="chk"><input type="checkbox" id="e-ign" ${ed.ign?'checked':''}> Don't count this (card bill, own-account transfer…)</label>
@@ -391,7 +391,7 @@ document.addEventListener('click',async e=>{
     if('cancel' in ds){ed=null;renderSheet();return}
     if('del' in ds){if(!delArm){delArm=true;renderSheet();return}S.tx=S.tx.filter(x=>x.id!==ed.id);if(ed.src==='sms')S.deleted.push(ed.id);ed=null;save();renderSheet();render();toast('Deleted');return}
     if('save' in ds){readForm();if(!(ed.amt>0)){toast('Enter an amount');return}
-      ed.merchant=ed.merchant||'Unknown';const rule=ed._rule&&ed.src==='sms'&&ed.cat!==ed._orig;let moved=0;
+      ed.merchant=ed.merchant||'Unknown';const rule=ed._rule&&ed.src==='sms'&&ed.cat!==ed._orig&&ed.merchant!=='Unknown'&&!!document.getElementById('e-rule');let moved=0;
       if(rule){const k=mkey(ed.merchant);S.rules[k]=ed.cat;for(const x of S.tx){if(x.id!==ed.id&&x.src==='sms'&&mkey(x.merchant)===k&&x.cat!==ed.cat){x.cat=ed.cat;x.ign=ed.cat===NOCOUNT?true:x.ign&&x.cat===NOCOUNT;moved++}}}
       delete ed._orig;delete ed._rule;ed.nodate=false;const i=S.tx.findIndex(x=>x.id===ed.id);if(i>=0)S.tx[i]=ed;else S.tx.push(ed);
       month=ed.date.slice(0,7);ed=null;save();renderSheet();render();toast(moved?'Saved · '+moved+' more from this merchant updated':'Saved');return}
@@ -407,6 +407,16 @@ document.addEventListener('change',e=>{
   e.target.value='';
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ed){ed=null;renderSheet()}});
+const PV=4;
+function reread(){
+  if((S.pv||0)>=PV)return;let n=0;
+  if(S.rules.unknown){delete S.rules.unknown}
+  for(const t of S.tx){if(t.src!=='sms'||!t.raw)continue;const r=parseSMS(t.raw,{date:t.date,time:t.time});if(!r.tx)continue;const x=r.tx;
+    const better=(t.merchant==='Unknown'&&x.merchant!=='Unknown')||(/money|wallet|balance|pay later/i.test(x.mode)&&t.mode!==x.mode)||(x.merchant!==t.merchant&&BRANDS.some(b=>b[1]===x.merchant));
+    if(!better)continue;t.merchant=x.merchant;t.vpa=x.vpa;t.mode=x.mode;if(x.bank)t.bank=x.bank;if(x.acct)t.acct=x.acct;if(t.cat==='Other')t.cat=x.cat;n++}
+  S.pv=PV;save();if(n)setTimeout(()=>toast(n+' earlier expense'+(n===1?'':'s')+' updated with better details',3000),400);
+}
+reread();
 window.__money={parseSMS,importText,splitInbox};
 render();
 if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
