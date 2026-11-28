@@ -113,7 +113,7 @@ details.raw pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;font:
 <div id="modal"></div>
 <script>
 {
-const KEY='money-v1';
+const KEY='money-v1';const APPV='28 Nov · 2';
 const CATS=[
   ['Groceries','#2fbf71',/instamart|swiggy ?im\b|blink ?commerce|bb ?now|bbdaily|amazon ?fresh|flipkart ?minutes|dunzo|swiggygenie|kiranakart|innovative retail|blinkit|zepto|bigbasket|big basket|instamart|dmart|d-mart|avenue supermarts|jiomart|grocery|grocer|kirana|supermarket|more retail|reliance fresh|ratnadeep|milk|dairy|country delight|vegetable|fruits/i],
   ['Food & dining','#ff5a3c',/swiggy|bundl|\bmeal\b|pluxee|sodexo|canteen|cafeteria|zomato|restaurant|\bcafe|caf[eé]|dhaba|pizza|domino|kfc|mcdonald|burger|starbucks|chaayos|chai|bakery|eatclub|eatsure|biryani|food|kitchen|sweets/i],
@@ -274,7 +274,7 @@ function srcCol(label,t){if(label==='Cash')return '#78716c';if(/money|wallet|bal
 let view='spend',month=TODAY.slice(0,7),filt='',ed=null,delArm=false;
 function toast(t,ms){const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),ms||2200)}
 const monTx=m=>S.tx.filter(t=>t.date.slice(0,7)===m);
-const counted=t=>!t.ign;
+const counted=t=>!t.ign&&t.cat!==NOCOUNT;
 function monthShift(m,n){const[y,mo]=m.split('-').map(Number);const d=new Date(y,mo-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)}
 function dim(m){const[y,mo]=m.split('-').map(Number);return new Date(y,mo,0).getDate()}
 
@@ -297,7 +297,7 @@ function renderSpend(){
   const cats=Object.entries(by).sort((a,b)=>b[1]-a[1]);
   const cmax=cats.length?cats[0][1]:1;
   const catRows=cats.map(([k,v])=>`<button class="cat ${filt===k?'on':''}" data-filt="${esc(k)}"><span class="dot" style="background:${CAT[k]}"></span><b>${esc(k)}</b><span class="a">${rs(v)} <small style="color:var(--soft);font-weight:600">${total?Math.round(v/total*100):0}%</small></span><i><span style="width:${v/cmax*100}%;background:${CAT[k]}"></span></i></button>`).join('');
-  const ignored=tx.filter(t=>t.ign).reduce((a,t)=>a+t.amt,0);
+  const ignored=tx.filter(t=>!counted(t)).reduce((a,t)=>a+t.amt,0);
   const bs={},bn={};for(const t of c){const k=srcOf(t);bs[k]=(bs[k]||0)+t.amt;bn[k]=(bn[k]||0)+1}
   const srcs=Object.entries(bs).sort((a,b)=>b[1]-a[1]),smax=srcs.length?srcs[0][1]:1;
   const srcRows=srcs.map(([k,v])=>{const col=srcCol(k);return`<button class="cat ${filt==='src:'+k?'on':''}" data-filt="${esc('src:'+k)}"><span class="dot" style="background:${col};border-radius:3px"></span><b>${esc(k)} <small style="color:var(--soft);font-weight:600">· ${bn[k]}</small></b><span class="a">${rs(v)} <small style="color:var(--soft);font-weight:600">${total?Math.round(v/total*100):0}%</small></span><i><span style="width:${v/smax*100}%;background:${col}"></span></i></button>`}).join('');
@@ -306,7 +306,7 @@ function renderSpend(){
   let html='',cur='';
   for(const t of list){if(t.date!==cur){cur=t.date;const d=parse(cur);const dayTot=list.filter(x=>x.date===cur&&counted(x)).reduce((a,x)=>a+x.amt,0);html+=`<div class="day"><span>${cur===TODAY?'Today':DN[d.getDay()]+' '+d.getDate()+' '+MN[d.getMonth()]}</span><span>${rs(dayTot)}</span></div>`}
     const meta=[t.nodate?'⚠ Check date':'',t.cat,t.mode,(t.bank+' '+(t.acct?'··'+t.acct:'')).trim(),t.note].filter(Boolean).join(' · ');
-    html+=`<button class="tx ${t.ign?'ign':''} ${lastNew.has(t.id)?'new':''}" data-tx="${esc(t.id)}"><span class="ic" style="background:${CAT[t.cat]}">${esc((t.merchant[0]||'?').toUpperCase())}</span><span class="m"><b>${esc(t.merchant)}</b><small>${esc(meta)}</small></span><span class="v">${rs(t.amt,1)}</span></button>`}
+    html+=`<button class="tx ${counted(t)?'':'ign'} ${lastNew.has(t.id)?'new':''}" data-tx="${esc(t.id)}"><span class="ic" style="background:${CAT[t.cat]}">${esc((t.merchant[0]||'?').toUpperCase())}</span><span class="m"><b>${esc(t.merchant)}</b><small>${esc(meta)}</small></span><span class="v">${rs(t.amt,1)}</span></button>`}
   const avg=upto?total/upto:0;
   return`<div class="mon"><button class="btn" data-mon="-1" aria-label="Previous month">‹</button><b>${isCur?'This month':''} ${MN[mo-1]} ${y}</b><button class="btn" data-mon="1" aria-label="Next month" ${isCur?'disabled style="opacity:.3"':''}>›</button></div>
   <div class="total">${rs(total)}</div>
@@ -321,7 +321,7 @@ function renderSpend(){
 
 function renderSetup(){
   const n=S.tx.length,rules=Object.keys(S.rules).length;
-  return`<h1>Setup &amp; backup</h1>
+  return`<h1>Setup &amp; backup</h1><p class="note" style="margin-top:-8px">App version ${APPV}</p>
   <section class="panel"><h2>1. Save bank SMS automatically</h2>
   <p class="note">First make a Shortcut that saves each bank SMS to a file in iCloud Drive.</p>
   <ol class="note">
@@ -427,7 +427,7 @@ function reread(){
   if(S.rules.unknown){delete S.rules.unknown}
   for(const t of S.tx){if(t.src!=='sms'||!t.raw)continue;const r=parseSMS(t.raw,{date:t.date,time:t.time});if(!r.tx)continue;const x=r.tx;
     const better=(t.merchant==='Unknown'&&x.merchant!=='Unknown')||(/money|wallet|balance|pay later/i.test(x.mode)&&t.mode!==x.mode)||(x.merchant!==t.merchant&&BRANDS.some(b=>b[1]===x.merchant));
-    if(!better)continue;t.merchant=x.merchant;t.vpa=x.vpa;t.mode=x.mode;if(x.bank)t.bank=x.bank;if(x.acct)t.acct=x.acct;if(t.cat==='Other')t.cat=x.cat;n++}
+    if(!better)continue;t.merchant=x.merchant;t.vpa=x.vpa;t.mode=x.mode;if(x.bank)t.bank=x.bank;if(x.acct)t.acct=x.acct;if(t.cat==='Other')t.cat=x.cat;if(t.cat===NOCOUNT)t.ign=true;n++}
   S.pv=PV;save();if(n)setTimeout(()=>toast(n+' earlier expense'+(n===1?'':'s')+' updated with better details',3000),400);
 }
 reread();
