@@ -71,6 +71,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .sheet.tall{min-height:80vh}
 .lr{display:grid;grid-template-columns:auto minmax(0,1fr) 120px;gap:10px;align-items:center;padding:6px 0;font-weight:700;font-size:15px}.lr .dot{width:10px;height:10px;border-radius:50%}.lr small{display:block;color:var(--soft);font-size:12px;font-weight:600}
 .mon .btn[data-search]{margin-left:4px}
+.sw2{width:40px;height:40px;border-radius:50%;padding:0}.sw2.on{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ink)}
 .tl{font-size:14px;font-weight:700;color:var(--soft);margin-top:10px}
 .tiles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:14px}
 .tile{background:var(--card);border-radius:18px;padding:12px 14px;text-align:left;display:grid;gap:2px;min-height:44px}
@@ -159,7 +160,7 @@ details.raw pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;font:
 <div id="modal"></div>
 <script>
 {
-const KEY='money-v1';const APPV='29 Nov · 4';
+const KEY='money-v1';const APPV='30 Nov · 2';
 const CATS=[
   ['Groceries','#2fbf71',/instamart|swiggy ?im\b|blink ?commerce|bb ?now|bbdaily|amazon ?fresh|flipkart ?minutes|dunzo|swiggygenie|kiranakart|innovative retail|blinkit|zepto|bigbasket|big basket|instamart|dmart|d-mart|avenue supermarts|jiomart|grocery|grocer|kirana|supermarket|more retail|reliance fresh|ratnadeep|milk|dairy|country delight|vegetable|fruits/i],
   ['Food & dining','#ff5a3c',/swiggy|bundl|\bmeal\b|pluxee|sodexo|canteen|cafeteria|zomato|restaurant|\bcafe|caf[eé]|dhaba|pizza|domino|kfc|mcdonald|burger|starbucks|chaayos|chai|bakery|eatclub|eatsure|biryani|food|kitchen|sweets/i],
@@ -172,12 +173,17 @@ const CATS=[
   ['Travel','#0ea5e9',/makemytrip|goibibo|irctc|indigo|interglobe|air ?india|vistara|akasa|spicejet|cleartrip|yatra|\boyo\b|airbnb|booking\.com|ixigo|easemytrip/i],
   ['EMI & rent','#a16207',/\bemi\b|loan|\brent\b|nobroker|bajaj fin|home credit|tvs credit|hdb fin/i],
   ['Insurance & investments','#0f766e',/insurance|\blic\b|policy|prulife|prudential|ipru|hdfc life|max life|sbi life|\bsip\b|mutual fund|zerodha|groww|upstox|\bnps\b|kuvera|icclzerodha|bse ltd|nse/i],
+  ['Maid / Nanny','#65a30d',/\b(maid|nanny|aaya|ayah|bai|cook|domestic help|house ?help|helper salary|driver salary|babysitter|caretaker|maali|gardener)\b/i],
   ['People','#64748b',null],
   ['Cash','#78716c',/\batm\b|cash withdrawal|withdrawn|withdrawal/i],
   ['Other','#9ca3af',null],
   ['Card bill / self','#cbd5e1',/credit card\b[^.]{0,24}\b(bill|payment|dues)|\b(?:towards|to|for)\s+(?:your\s+)?[\w ]{0,25}?credit ?card\b|\bcc ?(?:bill|pay(?:ment)?|dues)\b|ccpay|bbps[^.]{0,40}credit ?card|card bill|cc ?bill|card ?payment|\bcred\b|cred club|own account|self transfer/i]
 ];
 const CAT=Object.fromEntries(CATS.map(c=>[c[0],c[1]]));
+const BUILTIN=CATS.map(c=>c[0]);
+const CPAL=['#0891b2','#c026d3','#ea580c','#16a34a','#4f46e5','#db2777','#ca8a04','#0d9488','#7c3aed','#dc2626','#475569','#a16207'];
+function kwRe(kw){const w=String(kw||'').split(',').map(x=>x.trim()).filter(Boolean).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));return w.length?new RegExp('\\b('+w.join('|')+')\\b','i'):null}
+function registerCustom(list){for(let i=CATS.length-1;i>=0;i--)if(!BUILTIN.includes(CATS[i][0]))CATS.splice(i,1);for(const c of list.slice().reverse())CATS.unshift([c.name,c.color,kwRe(c.kw)]);for(const k in CAT)delete CAT[k];for(const c of CATS)CAT[c[0]]=c[1]}
 const NOCOUNT='Card bill / self';
 const ICO_SEARCH='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
 const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -195,6 +201,8 @@ const norm=s=>s.replace(/\s+/g,' ').trim();
 /* ---------- storage ---------- */
 function clean(o){
   if(!o||!Array.isArray(o.tx))return null;
+  const seenC=new Set();const customCats=(Array.isArray(o.customCats)?o.customCats:[]).filter(c=>c&&typeof c.name==='string').map(c=>({name:c.name.trim().replace(/\s+/g,' ').slice(0,30),color:/^#[0-9a-f]{6}$/i.test(c.color)?c.color:'#475569',kw:String(c.kw||'').slice(0,200)})).filter(c=>c.name&&!BUILTIN.some(b=>b.toLowerCase()===c.name.toLowerCase())&&!seenC.has(c.name.toLowerCase())&&seenC.add(c.name.toLowerCase())).slice(0,30);
+  registerCustom(customCats);
   const tx=o.tx.filter(t=>t&&typeof t.id==='string'&&+t.amt!==0&&isFinite(+t.amt)&&/^\d{4}-\d\d-\d\d$/.test(t.date)).map(t=>({
     id:t.id.slice(0,40),date:t.date,time:/^\d\d:\d\d$/.test(t.time)?t.time:'',amt:Math.round(+t.amt*100)/100,
     merchant:String(t.merchant||'Unknown').slice(0,60),vpa:String(t.vpa||'').slice(0,80),cat:CAT[t.cat]?t.cat:'Other',
@@ -205,9 +213,9 @@ function clean(o){
   const bills=Array.isArray(o.bills)?o.bills.filter(b=>b&&typeof b.id==='string'&&+b.amt>0&&/^\d{4}-\d\d-\d\d$/.test(b.due)).map(b=>({id:b.id.slice(0,40),due:b.due,amt:Math.round(+b.amt*100)/100,min:+b.min>0?Math.round(+b.min*100)/100:0,name:String(b.name||'Bill').slice(0,40),bank:String(b.bank||'').slice(0,20),acct:String(b.acct||'').slice(0,8),auto:!!b.auto,raw:String(b.raw||'').slice(0,1000),paid:!!b.paid,src:b.src==='manual'?'manual':'sms',seen:/^\d{4}-\d\d-\d\d$/.test(b.seen)?b.seen:'',repeat:!!b.repeat,day:Math.min(31,Math.max(1,parseInt(b.day)||+String(b.due).slice(8)||1)),paidUntil:/^\d{4}-\d\d-\d\d$/.test(b.paidUntil)?b.paidUntil:''})).slice(-500):[];
   const limits={};if(o.limits&&typeof o.limits==='object')for(const k in o.limits)if(CAT[k]&&+o.limits[k]>0)limits[k]=Math.round(+o.limits[k]);
   const cards={};if(o.cards&&typeof o.cards==='object')for(const k in o.cards){const d=parseInt(o.cards[k]&&o.cards[k].day);if(d>=1&&d<=31)cards[String(k).slice(0,30)]={day:d}}
-  return{tx,rules,deleted,bills,limits,cards,lastImport:+o.lastImport||0,updated:+o.updated||0,lastBackup:+o.lastBackup||0,pv:+o.pv||0};
+  return{tx,rules,deleted,bills,limits,cards,customCats,lastImport:+o.lastImport||0,updated:+o.updated||0,lastBackup:+o.lastBackup||0,pv:+o.pv||0};
 }
-function load(){try{const r=localStorage.getItem(KEY);if(r){const c=clean(JSON.parse(r));if(c)return c}}catch(e){}return{tx:[],rules:{},deleted:[],bills:[],limits:{},cards:{},lastImport:0,updated:0,lastBackup:0}}
+function load(){try{const r=localStorage.getItem(KEY);if(r){const c=clean(JSON.parse(r));if(c)return c}}catch(e){}return{tx:[],rules:{},deleted:[],bills:[],limits:{},cards:{},customCats:[],lastImport:0,updated:0,lastBackup:0}}
 let S=load();
 function save(){S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save — storage is full or blocked')}}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
@@ -576,6 +584,10 @@ function renderBillSheet(){
 function renderSetup(){
   const n=S.tx.length,rules=Object.keys(S.rules).length;
   return`<h1>Setup &amp; backup</h1><p class="note" style="margin-top:-8px">App version ${APPV}</p>
+  <section class="panel"><h2>Categories<small>${S.customCats.length} of your own</small></h2>
+  ${S.customCats.length?S.customCats.map(c=>`<button class="tm" data-editcat="${esc(c.name)}"><span class="dot" style="background:${c.color}"></span><span class="m"><b>${esc(c.name)}</b><small>${c.kw?'Auto-matches: '+esc(c.kw):'Pick it yourself, or tick \u201cAlways use\u201d once per payee'} · ${S.tx.filter(t=>t.cat===c.name).length} expenses</small></span><b>›</b></button>`).join(''):'<p class="note" style="margin-top:0">Add your own, e.g. School fees, Pet care, Parents. They work everywhere: picker, limits, Insights and search.</p>'}
+  <button class="btn full" data-newcat>+ Add a category</button>
+  <details style="margin-top:10px"><summary class="note" style="font-weight:700;min-height:32px">Built-in categories (${BUILTIN.length})</summary><div class="chips" style="margin-top:6px">${BUILTIN.map(n=>`<span class="chip" style="font-weight:600"><span class="dot" style="background:${CAT[n]}"></span>${esc(n)}</span>`).join('')}</div></details></section>
   <section class="panel"><h2>1. Save bank SMS automatically</h2>
   <p class="note">First make a Shortcut that saves each bank SMS to a file in iCloud Drive.</p>
   <ol class="note">
@@ -662,6 +674,19 @@ function renderCard(key){
   <p class="note">The date your bill is generated each month. It\u2019s printed on your statement and in the card\u2019s app.${sd&&sd.src==='guess'?' The current value is an estimate from your due date.':''}</p>
   <div class="acts"><button class="btn" data-cancel>Cancel</button><button class="btn pri" data-cardsave="${esc(key)}">Save</button></div></div></div>`;
 }
+let catEd=null,catDel=false;
+function renderCat(){
+  const m=document.getElementById('modal');if(!catEd){m.innerHTML='';return}const isNew=!catEd.orig;const used=isNew?0:S.tx.filter(t=>t.cat===catEd.orig).length;
+  m.innerHTML=`<div class="shade" data-close><div class="sheet" role="dialog" aria-modal="true" aria-label="${isNew?'New category':'Edit category'}">
+  <h3>${isNew?'New category':'Edit category'}</h3>
+  <label class="f">Name<input class="in" id="c-name" value="${esc(catEd.name)}" maxlength="30" placeholder="e.g. School fees"></label>
+  <div class="f"><b style="font-size:14px">Colour</b><div class="chips">${CPAL.map(c=>`<button class="sw2 ${catEd.color===c?'on':''}" data-ccol="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('')}</div></div>
+  <label class="f">Words to auto-match (optional)<input class="in" id="c-kw" value="${esc(catEd.kw)}" maxlength="200" placeholder="e.g. school, tuition, vidyalaya"><small style="color:var(--soft);font-weight:600">Separate with commas. A payment whose SMS contains any of these goes here automatically.</small></label>
+  ${!isNew?`<p class="note">${used} expense${used===1?'':'s'} in this category.${used?' Renaming moves them with it; deleting moves them to Other.':''}</p>`:''}
+  <div class="acts">${isNew?'':`<button class="btn bad" data-catdel>${catDel?'Tap again':'Delete'}</button>`}<button class="btn" data-catcancel>Cancel</button><button class="btn pri" data-catsave>Save</button></div></div></div>`;
+}
+function readCat(){const n=document.getElementById('c-name'),k=document.getElementById('c-kw');if(n)catEd.name=n.value;if(k)catEd.kw=k.value}
+function closeCat(){const back=catEd&&catEd.back;catEd=null;if(back==='ed'&&ed)renderSheet();else{document.getElementById('modal').innerHTML='';render()}}
 function renderSheet(){
   const m=document.getElementById('modal');if(!ed){m.innerHTML='';return}
   const isNew=!S.tx.some(t=>t.id===ed.id);
@@ -672,7 +697,7 @@ function renderSheet(){
   <label class="f">${ed.amt<0?'Refund amount (₹)':'Amount (₹)'}<input class="in big" id="e-amt" type="number" inputmode="decimal" step="any" min="0" value="${ed.amt?Math.abs(ed.amt):''}" placeholder="0"></label>
   <label class="f">Paid to<input class="in" id="e-m" value="${esc(ed.merchant==='Unknown'&&isNew?'':ed.merchant)}" maxlength="40" placeholder="e.g. Vegetable vendor"></label>
   ${ed.nodate?dateRow:''}
-  <div class="f" style="margin:0"><b style="font-size:14px">Category</b><div class="chips">${CATS.map(c=>`<button class="chip ${ed.cat===c[0]?'on':''}" data-cat="${esc(c[0])}"><span class="dot" style="background:${c[1]}"></span>${esc(c[0])}</button>`).join('')}</div></div>
+  <div class="f" style="margin:0"><b style="font-size:14px">Category</b><div class="chips">${CATS.map(c=>`<button class="chip ${ed.cat===c[0]?'on':''}" data-cat="${esc(c[0])}"><span class="dot" style="background:${c[1]}"></span>${esc(c[0])}</button>`).join('')}<button class="chip" data-newcat style="border:1.5px dashed var(--line);background:none">+ New category</button></div></div>
   ${!isNew&&ed.src==='sms'&&ed.merchant&&ed.merchant!=='Unknown'?`<label class="chk"><input type="checkbox" id="e-rule" ${ed._rule?'checked':''}> Always use this category for ${esc(ed.merchant)}</label>`:''}
   ${ed.nodate?'':dateRow}
   <label class="f">Note<input class="in" id="e-note" value="${esc(ed.note)}" maxlength="300" placeholder="Optional"></label>
@@ -701,6 +726,20 @@ function showImport(r){
 /* ---------- events ---------- */
 document.addEventListener('click',async e=>{
   const t=e.target.closest('button,[data-close]');if(!t)return;const ds=t.dataset;
+  if(catEd){
+    readCat();
+    if(('close' in ds&&e.target===t)||'catcancel' in ds){closeCat();return}
+    if(ds.ccol){catEd.color=ds.ccol;renderCat();return}
+    if('catdel' in ds){if(!catDel){catDel=true;renderCat();return}const o=catEd.orig;let n=0;for(const x of S.tx)if(x.cat===o){x.cat='Other';n++}for(const k in S.rules)if(S.rules[k]===o)delete S.rules[k];delete S.limits[o];S.customCats=S.customCats.filter(c=>c.name!==o);registerCustom(S.customCats);save();catEd=null;document.getElementById('modal').innerHTML='';render();toast('Deleted'+(n?' · '+n+' moved to Other':''));return}
+    if('catsave' in ds){const name=catEd.name.trim().replace(/\s+/g,' ').slice(0,30);if(!name){toast('Add a name');return}
+      if(CATS.some(c=>c[0].toLowerCase()===name.toLowerCase()&&c[0]!==catEd.orig)){toast('That category already exists');return}
+      const rec={name,color:catEd.color,kw:catEd.kw.trim()};
+      if(catEd.orig){const o=catEd.orig;const i=S.customCats.findIndex(c=>c.name===o);if(i>=0)S.customCats[i]=rec;if(o!==name){for(const x of S.tx)if(x.cat===o)x.cat=name;for(const k in S.rules)if(S.rules[k]===o)S.rules[k]=name;if(S.limits[o]){S.limits[name]=S.limits[o];delete S.limits[o]}}}
+      else S.customCats.push(rec);
+      registerCustom(S.customCats);save();if(catEd.back==='ed'&&ed){ed.cat=name}toast('Saved');closeCat();return}
+    return}
+  if('newcat' in ds){if(ed)readForm();catEd={orig:'',name:'',color:CPAL[S.customCats.length%CPAL.length],kw:'',back:ed?'ed':''};catDel=false;renderCat();setTimeout(()=>{const n=document.getElementById('c-name');if(n)n.focus()},60);return}
+  if(ds.editcat){const c=S.customCats.find(x=>x.name===ds.editcat);if(c){catEd={orig:c.name,name:c.name,color:c.color,kw:c.kw,back:''};catDel=false;renderCat()}return}
   if(ds.view){view=ds.view;render();scrollTo(0,0);return}
   if('search' in ds){renderSearch();return}
   if(ds.q){renderSearch();setTimeout(()=>{const i=document.getElementById('q');if(i){i.value=ds.q;renderSearch(ds.q)}},80);return}
