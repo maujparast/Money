@@ -160,7 +160,7 @@ details.raw pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;font:
 <div id="modal"></div>
 <script>
 {
-const KEY='money-v1';const APPV='2 Dec · 2';
+const KEY='money-v1';const APPV='2 Dec · 3';
 const CATS=[
   ['Groceries','#2fbf71',/instamart|swiggy ?im\b|blink ?commerce|bb ?now|bbdaily|amazon ?fresh|flipkart ?minutes|dunzo|swiggygenie|kiranakart|innovative retail|blinkit|zepto|bigbasket|big basket|instamart|dmart|d-mart|avenue supermarts|jiomart|grocery|grocer|kirana|supermarket|more retail|reliance fresh|ratnadeep|milk|dairy|country delight|vegetable|fruits/i],
   ['Food & dining','#ff5a3c',/swiggy|bundl|\bmeal\b|pluxee|sodexo|canteen|cafeteria|zomato|restaurant|\bcafe|caf[eé]|dhaba|pizza|domino|kfc|mcdonald|burger|starbucks|chaayos|chai|bakery|eatclub|eatsure|biryani|food|kitchen|sweets/i],
@@ -689,6 +689,7 @@ function readCat(){const n=document.getElementById('c-name'),k=document.getEleme
 function closeCat(){const back=catEd&&catEd.back;catEd=null;if(back==='ed'&&ed)renderSheet();else{document.getElementById('modal').innerHTML='';render()}}
 /* Paid-by choices for a manual entry: Cash, then every card / UPI / account / wallet seen in your SMS, most used first */
 let srcOpts=[];
+const MYCARDS=[['ICICI Emeralde','ICICI','4006'],['HDFC Diners Black','HDFC','6968'],['HDFC Marriott','HDFC','6294'],['Amex Platinum Travel','Amex','1008'],['SBI Cashback','SBI','2907'],['HDFC Tata Neu','HDFC','0146'],['Axis Atlas','Axis','9166'],['Scapia','Federal','4715']];
 function sourceOptions(){
   const map=new Map();
   for(const t of S.tx){if(t.amt<=0)continue;let label,v;
@@ -698,6 +699,9 @@ function sourceOptions(){
       else{label=t.bank+' account'+(t.acct?' ··'+t.acct:'');v={mode:'Bank',bank:t.bank,acct:t.acct||''}}}
     else continue;
     const k=label.toLowerCase();const o=map.get(k)||{label,v,n:0};o.n++;map.set(k,o)}
+  // your cards are always listed, even before the app has seen an SMS for them
+  for(const[name,bank,acct]of MYCARDS){const hit=[...map.values()].find(o=>o.v.mode==='Card'&&o.v.acct===acct);
+    if(hit)hit.label=name+' ··'+acct;else map.set('card:'+acct,{label:name+' ··'+acct,v:{mode:'Card',bank,acct},n:0})}
   return[{label:'Cash',v:{mode:'Cash',bank:'',acct:''}},...[...map.values()].sort((a,b)=>b.n-a.n||a.label.localeCompare(b.label))];
 }
 function renderSheet(){
