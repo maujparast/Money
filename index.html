@@ -160,7 +160,7 @@ details.raw pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;font:
 <div id="modal"></div>
 <script>
 {
-const KEY='money-v1';const APPV='30 Nov · 2';
+const KEY='money-v1';const APPV='2 Dec · 2';
 const CATS=[
   ['Groceries','#2fbf71',/instamart|swiggy ?im\b|blink ?commerce|bb ?now|bbdaily|amazon ?fresh|flipkart ?minutes|dunzo|swiggygenie|kiranakart|innovative retail|blinkit|zepto|bigbasket|big basket|instamart|dmart|d-mart|avenue supermarts|jiomart|grocery|grocer|kirana|supermarket|more retail|reliance fresh|ratnadeep|milk|dairy|country delight|vegetable|fruits/i],
   ['Food & dining','#ff5a3c',/swiggy|bundl|\bmeal\b|pluxee|sodexo|canteen|cafeteria|zomato|restaurant|\bcafe|caf[eé]|dhaba|pizza|domino|kfc|mcdonald|burger|starbucks|chaayos|chai|bakery|eatclub|eatsure|biryani|food|kitchen|sweets/i],
@@ -223,7 +223,7 @@ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}ca
 /* ---------- SMS reader ---------- */
 const NOT_EXP=/\b(otp|one[- ]time password|requested|collect request|request(?:ed)? money|declined|failed|unsuccessful|reversed|reversal|refund|refunded|cashback|has been credited|is credited with|credited to your|credited in your|received (?:rs|inr|₹)|you have received|received from|e-?mandate|mandate (?:created|registered|set ?up)|autopay (?:set ?up|registered|created|activated)|statement|(?:has been|is|was) converted (?:in)?to emi|emi conversion (?:request|is|has)|emi (?:has been )?booked)\b/i;
 const IS_EXP=/\b(debited|debit|spent|spend|sent|paid|txn|withdrawn|withdrawal|purchase|used for|charged|txn of|transaction of|paid to)\b/i;
-const BANKS=[['HDFC',/hdfc/i],['ICICI',/icici/i],['SBI',/\bsbi\b|state bank|sbi card/i],['Axis',/axis/i],['Kotak',/kotak/i],['Yes Bank',/yes ?bank/i],['IDFC',/idfc/i],['IndusInd',/indusind/i],['PNB',/\bpnb\b|punjab national/i],['BoB',/bank of baroda|\bbob\b/i],['Canara',/canara/i],['Union',/union bank/i],['AU',/\bau (small|bank)/i],['Federal',/federal bank/i],['OneCard',/onecard/i],['Pluxee',/pluxee|sodexo/i],['Zeta',/\bzeta\b/i]];
+const BANKS=[['HDFC',/hdfc/i],['ICICI',/icici/i],['SBI',/\bsbi\b|state bank|sbi card/i],['Axis',/axis/i],['Kotak',/kotak/i],['Yes Bank',/yes ?bank/i],['IDFC',/idfc/i],['IndusInd',/indusind/i],['PNB',/\bpnb\b|punjab national/i],['BoB',/bank of baroda|\bbob\b/i],['Canara',/canara/i],['Union',/union bank/i],['AU',/\bau (small|bank)/i],['Federal',/federal bank/i],['Amex',/\bamex\b|american express/i],['Scapia',/scapia/i],['OneCard',/onecard/i],['Pluxee',/pluxee|sodexo/i],['Zeta',/\bzeta\b/i]];
 const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
 function findAmount(t){
   const re=/(?:\brs\.?|\binr|₹)\s*([\d,]+(?:\.\d{1,2})?)/gi;let m;
@@ -361,12 +361,12 @@ function importText(text){
 }
 
 /* ---------- views ---------- */
-const BANKCOL={HDFC:'#1d4ed8',ICICI:'#ea580c',SBI:'#0284c7',Axis:'#9d174d','Yes Bank':'#2563eb',Kotak:'#dc2626',IDFC:'#7f1d1d',IndusInd:'#7c2d12',Pluxee:'#16a34a'};
+const BANKCOL={HDFC:'#1d4ed8',ICICI:'#ea580c',SBI:'#0284c7',Axis:'#9d174d','Yes Bank':'#2563eb',Kotak:'#dc2626',IDFC:'#7f1d1d',IndusInd:'#7c2d12',Pluxee:'#16a34a',Amex:'#0e7490',Federal:'#0f766e',Scapia:'#16a34a'};
 const isWallet=t=>/money|wallet|balance|pay later/i.test(t.mode||'');
 function srcOf(t){
-  if(t.src==='manual'&&(!t.mode||/^cash$/i.test(t.mode)))return 'Cash';
+  if(t.src==='manual'&&!t.bank&&(!t.mode||/^cash$/i.test(t.mode)))return 'Cash';
   if(isWallet(t))return 'Wallets';
-  if(t.src==='manual')return t.mode||'Other';
+  if(t.src==='manual'&&!t.bank)return t.mode||'Other';
   return t.bank||'Other bank';
 }
 function methodOf(t){if(isWallet(t))return t.mode;if(t.mode==='Card')return 'Card';if(t.mode==='UPI')return 'UPI';if(srcOf(t)==='Cash')return 'Cash';return 'A/c'}
@@ -431,7 +431,7 @@ function renderSpend(){
   ${dueSoon.length?`<button class="revbar soft" data-view="bills"><span>${dueSoon.length} bill${dueSoon.length===1?'':'s'} due this week · ${rs(dueSoon.reduce((a,b)=>a+b.amt,0))}</span><b>›</b></button>`:''}
   <div class="tiles"><button class="tile ${filt===EMI?'on':''}" data-filt="${EMI}"><small>EMI &amp; rent</small><b>${rs(emi)}</b><span>${emiT.length} payment${emiT.length===1?'':'s'}</span></button><button class="tile ${filt===NOCOUNT?'on':''}" data-filt="${NOCOUNT}"><small>Card bills paid</small><b>${rs(bills)}</b><span>${billT.length} payment${billT.length===1?'':'s'}</span></button></div>
   <p class="out">Total money out ${rs(total+emi+bills+ignored)} · card bills aren\u2019t added to expenses, because those card spends are already counted</p>
-  <div class="acts"><button class="btn pri" data-paste>Paste bank SMS</button><button class="btn" data-add>+ Add cash</button></div>
+  <div class="acts"><button class="btn pri" data-paste>Paste bank SMS</button><button class="btn" data-add>+ Add expense</button></div>
   ${tx.length&&srcs.length?`<section class="panel"><h2>Paid from<small>Tap to filter</small></h2>${srcRows}</section>`:''}
   ${tx.length?`<section class="panel"><h2>Daily spending<small>${mx>1?'Highest: '+(big+1)+' '+MN[mo-1]+', '+rs(mx):''}</small></h2><div class="bars" aria-label="Spending per day">${bars}</div><div class="axis"><span>1</span><span>${Math.ceil(days/2)}</span><span>${days}</span></div></section>
   <section class="panel"><h2>By category<small>Tap to filter</small></h2>${catRows||'<p class="note">Nothing counted yet.</p>'}<button class="btn full" data-limits style="margin-top:8px">${Object.keys(S.limits).length?'Edit monthly limits':'Set monthly limits (optional)'}</button>${ignored?`<p class="note" style="margin-bottom:0">${rs(ignored)} marked \u201cdon\u2019t count\u201d.</p>`:''}<p class="note" style="margin-bottom:0">EMI &amp; rent and card bills are shown separately above.</p></section>
@@ -687,13 +687,31 @@ function renderCat(){
 }
 function readCat(){const n=document.getElementById('c-name'),k=document.getElementById('c-kw');if(n)catEd.name=n.value;if(k)catEd.kw=k.value}
 function closeCat(){const back=catEd&&catEd.back;catEd=null;if(back==='ed'&&ed)renderSheet();else{document.getElementById('modal').innerHTML='';render()}}
+/* Paid-by choices for a manual entry: Cash, then every card / UPI / account / wallet seen in your SMS, most used first */
+let srcOpts=[];
+function sourceOptions(){
+  const map=new Map();
+  for(const t of S.tx){if(t.amt<=0)continue;let label,v;
+    if(isWallet(t)){label=t.mode;v={mode:t.mode,bank:'',acct:''}}
+    else if(t.bank){if(t.mode==='Card'){label=t.bank+' card'+(t.acct?' ··'+t.acct:'');v={mode:'Card',bank:t.bank,acct:t.acct||''}}
+      else if(t.mode==='UPI'){label=t.bank+' UPI';v={mode:'UPI',bank:t.bank,acct:t.acct||''}}
+      else{label=t.bank+' account'+(t.acct?' ··'+t.acct:'');v={mode:'Bank',bank:t.bank,acct:t.acct||''}}}
+    else continue;
+    const k=label.toLowerCase();const o=map.get(k)||{label,v,n:0};o.n++;map.set(k,o)}
+  return[{label:'Cash',v:{mode:'Cash',bank:'',acct:''}},...[...map.values()].sort((a,b)=>b.n-a.n||a.label.localeCompare(b.label))];
+}
 function renderSheet(){
   const m=document.getElementById('modal');if(!ed){m.innerHTML='';return}
   const isNew=!S.tx.some(t=>t.id===ed.id);
+  srcOpts=sourceOptions();
+  let srcSel=srcOpts.findIndex(o=>o.v.mode.toLowerCase()===String(ed.mode||'').toLowerCase()&&o.v.bank===(ed.bank||'')&&(o.v.acct===(ed.acct||'')||!o.v.acct&&!ed.acct||o.v.mode!=='Card'&&o.v.mode!=='Bank'));
+  if(srcSel<0&&!ed.bank&&(!ed.mode||/^cash$/i.test(ed.mode)))srcSel=0;
+  if(srcSel<0&&ed.bank){srcOpts.unshift({label:ed.bank+' '+(ed.mode==='Card'?'card':ed.mode==='UPI'?'UPI':'account')+(ed.acct&&ed.mode!=='UPI'?' ··'+ed.acct:''),v:{mode:ed.mode||'Bank',bank:ed.bank,acct:ed.acct||''}});srcSel=0}
   const dateRow=`  ${ed.nodate?'<p class="note" style="margin:-4px 0 10px;color:#d9480f;font-weight:700">This SMS has no date. Set the day you paid, then Save.</p>':''}
-  <div class="row2"><label class="f">Date<input class="in" id="e-date" type="date" max="${TODAY}" value="${ed.date}"></label><label class="f">Paid by<input class="in" id="e-mode" value="${esc(ed.mode)}" maxlength="20" placeholder="Cash, UPI…"></label></div>`;
+  <div class="row2"><label class="f">Date<input class="in" id="e-date" type="date" max="${TODAY}" value="${ed.date}"></label><label class="f">Paid by<select class="in" id="e-src">${srcOpts.map((o,i)=>`<option value="${i}" ${i===srcSel?'selected':''}>${esc(o.label)}</option>`).join('')}<option value="other" ${srcSel<0?'selected':''}>Other…</option></select></label></div>
+  <label class="f" id="e-other" ${srcSel<0?'':'hidden'}>Paid by (other)<input class="in" id="e-mode" value="${esc(srcSel<0?ed.mode:'')}" maxlength="20" placeholder="e.g. Friend's card, gift card"></label>`;
   m.innerHTML=`<div class="shade" data-close><div class="sheet" role="dialog" aria-modal="true" aria-label="Expense">
-  <h3>${isNew?'Add cash expense':ed.kind==='refund'?'Refund':'Expense'}</h3>
+  <h3>${isNew?'Add expense':ed.kind==='refund'?'Refund':'Expense'}</h3>
   <label class="f">${ed.amt<0?'Refund amount (₹)':'Amount (₹)'}<input class="in big" id="e-amt" type="number" inputmode="decimal" step="any" min="0" value="${ed.amt?Math.abs(ed.amt):''}" placeholder="0"></label>
   <label class="f">Paid to<input class="in" id="e-m" value="${esc(ed.merchant==='Unknown'&&isNew?'':ed.merchant)}" maxlength="40" placeholder="e.g. Vegetable vendor"></label>
   ${ed.nodate?dateRow:''}
@@ -706,7 +724,7 @@ function renderSheet(){
   <div class="acts">${isNew?'':`<button class="btn bad" data-del>${delArm?'Tap again':'Delete'}</button>`}<button class="btn" data-cancel>Cancel</button><button class="btn pri" data-save>Save</button></div>
   </div></div>`;
 }
-function readForm(){const g=id=>document.getElementById(id);if(!g('e-amt'))return;ed.amt=(ed.kind==='refund'?-1:1)*Math.round((parseFloat(g('e-amt').value)||0)*100)/100;ed.merchant=g('e-m').value.trim();ed.date=g('e-date').value||ed.date;ed.mode=g('e-mode').value.trim();ed.note=g('e-note').value.trim();ed.ign=g('e-ign').checked;if(g('e-rule'))ed._rule=g('e-rule').checked}
+function readForm(){const g=id=>document.getElementById(id);if(!g('e-amt'))return;ed.amt=(ed.kind==='refund'?-1:1)*Math.round((parseFloat(g('e-amt').value)||0)*100)/100;ed.merchant=g('e-m').value.trim();ed.date=g('e-date').value||ed.date;{const v=g('e-src')?g('e-src').value:'other';if(v==='other'){ed.mode=g('e-mode').value.trim()||'Other';ed.bank='';ed.acct=''}else{const o=srcOpts[+v].v;ed.mode=o.mode;ed.bank=o.bank;ed.acct=o.acct}}ed.note=g('e-note').value.trim();ed.ign=g('e-ign').checked;if(g('e-rule'))ed._rule=g('e-rule').checked}
 
 /* ---------- files ---------- */
 async function shareOrDownload(blob,name){
@@ -784,6 +802,7 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='rv-rem'){revRemember=e.target.checked;return}
+  if(e.target.id==='e-src'){const o=document.getElementById('e-other');if(o){o.hidden=e.target.value!=='other';if(!o.hidden)document.getElementById('e-mode').focus()}return}
   if(e.target.id==='b-rep'&&billEd){const g=id=>document.getElementById(id);billEd.name=g('b-name').value;billEd.amt=parseFloat(g('b-amt').value)||0;if(g('b-due'))billEd.day=+String(g('b-due').value||billEd.due).slice(8)||billEd.day;billEd.repeat=e.target.checked;if(!billEd.day)billEd.day=+billEd.due.slice(8);renderBillSheet();return}
   if(e.target.dataset&&e.target.dataset.rvcat){const x=S.tx.find(v=>v.id===e.target.dataset.rvcat);if(x){const n=setCat(x,e.target.value,revRemember);save();renderReview();if(n)toast(n+' more from '+x.merchant+' updated')}return}
   const f=e.target.files&&e.target.files[0];if(!f)return;
